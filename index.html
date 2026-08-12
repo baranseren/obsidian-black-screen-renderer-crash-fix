@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Windows'ta büyük ve yapısal olarak yoğun Markdown dosyaları indekslenirken oluşan Obsidian siyah ekranının kök neden analizi, veri kayıpsız çözümü ve kabul testleri.">
+  <meta name="keywords" content="Obsidian siyah ekran, Obsidian renderer crash, büyük Markdown, metadata indexing, Electron V8, Obsidian black screen fix">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="theme-color" content="#172554">
+  <link rel="canonical" href="https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/">
+  <link rel="alternate" hreflang="tr" href="https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/">
+  <link rel="alternate" hreflang="en" href="https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/en/">
+  <link rel="alternate" hreflang="x-default" href="https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:title" content="Obsidian Siyah Ekran — Kök Neden ve Kalıcı Çözüm">
+  <meta property="og:description" content="Renderer sürecinin metadata indeksleme sırasında kapanmasına yol açan büyük Markdown dosyaları için veri kayıpsız çözüm.">
+  <meta property="og:url" content="https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/">
+  <meta name="twitter:card" content="summary">
+  <title>Obsidian Siyah Ekran — Kök Neden ve Kalıcı Çözüm</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Obsidian Siyah Ekran: Kök Neden ve Kalıcı Çözüm",
+    "description": "Büyük ve yoğun Markdown dosyalarının metadata indekslemesi sırasında kapanan Obsidian renderer sürecinin kök neden analizi ve veri kayıpsız çözümü.",
+    "url": "https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/",
+    "inLanguage": "tr-TR",
+    "datePublished": "2026-08-12",
+    "dateModified": "2026-08-12",
+    "about": ["Obsidian", "Electron", "V8", "Markdown", "Metadata indexing"]
+  }
+  </script>
+</head>
+<body>
+  <div id="reading-progress" aria-hidden="true"></div>
+  <a class="skip-link" href="#icerik">İçeriğe geç</a>
+  <nav class="action-bar" aria-label="Sayfa araçları">
+    <div class="action-inner">
+      <span class="brand">Obsidian Renderer Olay İncelemesi</span>
+      <div class="actions">
+        <a class="button primary" href="en/" lang="en" hreflang="en">English</a>
+        <button class="button secondary" type="button" data-copy-link data-done="Kopyalandı">Bağlantıyı kopyala</button>
+        <button class="button secondary" type="button" data-print>Yazdır / PDF</button>
+      </div>
+    </div>
+  </nav>
+
+  <article class="page">
+    <header>
+      <p class="eyebrow">Teknik Olay İnceleme ve Kurtarma Raporu</p>
+      <h1>Obsidian Kasası Açıldıktan Sonra Oluşan Siyah Ekran</h1>
+      <p class="lead">Renderer sürecinin metadata indeksleme sırasında bellek sınırına ulaşması, kök neden analizi ve veri kayıpsız kalıcı iyileştirme yöntemi.</p>
+      <div class="meta">
+        <span>Tarih: 12.08.2026</span>
+        <span>Platform: Windows 10</span>
+        <span>Uygulama: Obsidian Desktop 1.13.6</span>
+        <span>Vaka verileri anonimleştirilmiştir</span>
+      </div>
+    </header>
+
+    <main id="icerik">
+      <section>
+        <h2>1. Yönetici Özeti</h2>
+        <div class="summary">
+          <strong>Sorun:</strong> Kasa normal biçimde açılıyor, birkaç saniye sonra pencere tamamen siyaha dönüyor ve kullanılamaz hâle geliyordu. Ana Obsidian süreci Windows tarafından “yanıt veriyor” olarak görülmesine rağmen arayüz geri gelmiyordu.
+          <br><br>
+          <strong>Kök neden:</strong> Çok sayıda başlık ve wikilink içeren büyük Markdown arşivlerinin ilk metadata indekslemesi sırasında Electron/V8 renderer süreci bellek sınırına ulaşıp kapanıyordu. Ana süreç, GPU süreci ve ağ hizmeti ayakta kaldığı için kullanıcı yalnız siyah pencere görüyordu.
+          <br><br>
+          <strong>Kalıcı çözüm:</strong> Yoğun 10 Markdown arşivi içerik kaybı olmadan en fazla 384 KB büyüklüğünde 50 parçaya ayrıldı. Byte-exact asıllar <code>.md.source</code> uzantısıyla saklandı; eski dosya adları parça indeksine dönüştürülerek mevcut bağlantıların hedefi korundu.
+        </div>
+      </section>
+
+      <section>
+        <h2>2. Belirti ve Etki</h2>
+        <ul>
+          <li>Kasa ilk anda doğru arayüzle açılıyordu.</li>
+          <li>Metadata indeksleme başladıktan sonra renderer süreci yaklaşık 15 saniye içinde kayboluyordu.</li>
+          <li>Ana uygulama, GPU ve utility süreçleri çalışmaya devam ediyordu.</li>
+          <li>Pencere hareket ettirilebiliyor veya Windows tarafından yanıt veriyor kabul edilebiliyor; ancak içerik tamamen siyah kalıyordu.</li>
+          <li>Diğer kasalar aynı makinede çalıştığı için sorun uygulama genelinden çok ilgili kasanın içerik şekline bağlıydı.</li>
+        </ul>
+        <div class="metric-grid">
+          <div class="metric"><b>21.004</b><span>Kasadaki Markdown dosyası</span></div>
+          <div class="metric"><b>10</b><span>Yüksek yoğunluklu arşiv dosyası</span></div>
+          <div class="metric"><b>13.925</b><span>Bu dosyalardaki başlık sayısı</span></div>
+          <div class="metric"><b>14.285</b><span>Bu dosyalardaki wikilink sayısı</span></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>3. Teşhis Bulguları</h2>
+        <table>
+          <thead><tr><th>Kontrol</th><th>Sonuç</th><th>Teknik anlamı</th></tr></thead>
+          <tbody>
+            <tr><td>Uygulama logu</td><td>Uygulama paketi normal yüklendi; doğrudan bir yapılandırma hatası yoktu.</td><td>Ana süreç başlangıç aşamasını geçiyordu.</td></tr>
+            <tr><td>Windows süreç ağacı</td><td>Siyah ekran sonrasında <code>--type=renderer</code> yoktu; main, GPU ve utility süreçleri vardı.</td><td>Arayüz renderer’ı çökmüş, ana Electron süreci ayakta kalmıştı.</td></tr>
+            <tr><td>GPU kapalı başlatma</td><td><code>--disable-gpu</code> ile de siyah ekran oluştu.</td><td>Donanım hızlandırma ve GPU önbelleği kök neden değildi.</td></tr>
+            <tr><td>Workspace ve JSON denetimi</td><td>Tüm kasa JSON dosyaları geçerliydi.</td><td>Bozuk <code>workspace.json</code> veya sözdizimi hatası elendi.</td></tr>
+            <tr><td>Topluluk eklentileri</td><td>Belirti indeksleme evresinde renderer kaybı olarak gerçekleşti.</td><td>Eklenti kapatmak kök nedeni çözmeyecekti.</td></tr>
+            <tr><td>Dosya envanteri</td><td>0,56–3,81 MB aralığında, çok yoğun yapılı 10 Markdown bulundu.</td><td>Ham boyuttan çok başlık/link yoğunluğu metadata iş yükünü büyütüyordu.</td></tr>
+            <tr><td>Excluded files denemesi</td><td><code>userIgnoreFilters</code> renderer ölümünü engellemedi.</td><td>Filtre ilk tarama/metadata işini yeterince erken durdurmuyordu.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>4. Kök Nedenin Teknik Mekanizması</h2>
+        <div class="flow">
+          <div><b>Kasa açılır</b>Obsidian dosya ağacını ve metadata önbelleğini hazırlamaya başlar.</div>
+          <div><b>Yoğun notlar ayrıştırılır</b>Binlerce başlık, blok ve wikilink tekil metadata nesnelerine dönüşür.</div>
+          <div><b>Heap büyür</b>V8 renderer belleği yalnız dosya boyutuyla değil, üretilen nesne sayısıyla hızla yükselir.</div>
+          <div><b>Renderer kapanır</b>Renderer bellek sınırına geldiğinde arayüz süreci sonlanır.</div>
+          <div><b>Siyah pencere kalır</b>Ana Electron penceresi yaşadığı için uygulama kapanmaz; fakat çizecek renderer kalmaz.</div>
+        </div>
+        <div class="callout warning"><strong>Kritik ayrım:</strong> 3–4 MB düz metin her zaman sorun çıkarmaz. Bu vakada belirleyici etken; büyük dosyanın binlerce Markdown başlığı, wikilink ve ayrıştırılabilir yapı taşı barındırmasıydı. Aynı toplam içerik daha küçük dosyalara dağıtıldığında renderer kararlı kaldı.</div>
+      </section>
+
+      <section>
+        <h2>5. Uygulanan Kalıcı Çözüm</h2>
+        <ol>
+          <li>Obsidian’ın ilgili kasa süreçleri kapatıldı.</li>
+          <li>500 KB üzerindeki Markdown dosyaları boyut, satır, başlık ve wikilink yoğunluğuna göre envanterlendi.</li>
+          <li>En yoğun 10 dosyanın SHA-256 özeti alındı.</li>
+          <li>Dosyalar UTF-8 olarak satır sınırlarından, azami 384 KB parçalara bölündü.</li>
+          <li>Her özgün dosya byte-exact biçimde <code>orijinal-ad.md.source</code> olarak korundu.</li>
+          <li>Eski <code>.md</code> yolu, parçaların bağlantılarını içeren küçük bir indeks sayfasına dönüştürüldü.</li>
+          <li>Toplam 50 parça oluşturuldu; kasada 500 KB üzeri Markdown kalmadı.</li>
+          <li>Parçaların birleştirilmiş metni özgün kaynak metniyle birebir karşılaştırıldı.</li>
+          <li>Kasa yeniden açıldı; renderer süreci 15 ve 90 saniyelik kabul eşiklerinde canlı kaldı.</li>
+        </ol>
+
+        <h3>Genelleştirilmiş dosya düzeni</h3>
+        <pre><code>KnowledgeVault/
+├── Büyük_Arşiv.md                  # Mevcut bağlantıları koruyan parça indeksi
+├── Büyük_Arşiv.md.source           # Byte-exact özgün içerik, Obsidian indekslemez
+├── Büyük_Arşiv__Parca_001.md       # En fazla 384 KB
+├── Büyük_Arşiv__Parca_002.md
+└── Büyük_Arşiv__Parca_NNN.md</code></pre>
+
+        <h3>İndeks sayfası örneği</h3>
+        <pre><code># Büyük Arşiv
+
+&gt; Obsidian indeks kararlılığı için yoğun arşiv içerik kaybı olmadan parçalara ayrıldı.
+&gt; Byte-exact asıl dosya: `Büyük_Arşiv.md.source`
+
+## Parçalar
+
+- [[Büyük_Arşiv__Parca_001|Parça 001]]
+- [[Büyük_Arşiv__Parca_002|Parça 002]]
+- [[Büyük_Arşiv__Parca_NNN|Parça NNN]]</code></pre>
+      </section>
+
+      <section>
+        <h2>6. Veri Bütünlüğü Güvencesi</h2>
+        <table>
+          <thead><tr><th>Güvence</th><th>Uygulama</th><th>Kabul ölçütü</th></tr></thead>
+          <tbody>
+            <tr><td>Özgün byte koruması</td><td>Asıl dosya <code>.md.source</code> olarak yeniden kodlanmadan taşındı.</td><td class="status-ok">SHA-256 değişmedi</td></tr>
+            <tr><td>Metin rekonstrüksiyonu</td><td>Tüm parçalar sıralı birleştirilip kaynak metinle karşılaştırıldı.</td><td class="status-ok">10/10 birebir</td></tr>
+            <tr><td>Bağlantı sürekliliği</td><td>Özgün <code>.md</code> adı indeks sayfası olarak tutuldu.</td><td class="status-ok">Eski wikilink hedefi mevcut</td></tr>
+            <tr><td>Encoding</td><td>Parçalar UTF-8 BOM ile yazıldı; Türkçe karakterler korundu.</td><td class="status-ok">Mojibake yok</td></tr>
+            <tr><td>Geri dönüş</td><td>Byte-exact kaynak dosya aynı klasörde saklandı.</td><td class="status-ok">Tam geri kurulum mümkün</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>7. Kabul Testi</h2>
+        <table>
+          <thead><tr><th>Ölçüm</th><th>Arıza öncesi</th><th>Düzeltme sonrası</th></tr></thead>
+          <tbody>
+            <tr><td>Renderer süreci, 15. saniye</td><td class="status-no">Yok</td><td class="status-ok">Canlı</td></tr>
+            <tr><td>Renderer süreci, 90. saniye</td><td class="status-no">Siyah ekran</td><td class="status-ok">Canlı, aynı PID</td></tr>
+            <tr><td>Windows yanıt durumu</td><td>Yanıltıcı biçimde “yanıt veriyor”</td><td class="status-ok">Yanıt veriyor ve renderer mevcut</td></tr>
+            <tr><td>500 KB üzeri Markdown</td><td>10</td><td class="status-ok">0</td></tr>
+            <tr><td>En büyük aktif Markdown</td><td>3,81 MB</td><td class="status-ok">384 KB</td></tr>
+            <tr><td>Kaynak metin doğrulaması</td><td>Uygulanmadı</td><td class="status-ok">10/10 birebir</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>8. İşe Yaramayan Yaklaşımlar ve Nedenleri</h2>
+        <ul>
+          <li><strong>GPU’yu kapatmak:</strong> Sorun compositor değil renderer metadata heap’i olduğu için etkisiz kaldı.</li>
+          <li><strong>GPU/uygulama önbelleğini temizlemek:</strong> Önbellek yeniden oluştuğunda aynı yoğun içerik tekrar ayrıştırılacağı için kök nedeni ortadan kaldırmaz.</li>
+          <li><strong>Workspace dosyasını sıfırlamak:</strong> Çalışma alanı geçerliydi; renderer aktif dosya açılmadan indeksleme sırasında ölüyordu.</li>
+          <li><strong>Topluluk eklentilerini kapatmak:</strong> Çöküş çekirdek metadata indeksleme yolunda gerçekleştiği için yeterli değildi.</li>
+          <li><strong>Excluded files ayarı:</strong> Görünürlük ve arama davranışını değiştirir; ancak bu vakadaki ilk tarama yükünü güvenilir biçimde engellemedi.</li>
+          <li><strong>Bellek limitini komut satırından artırmak:</strong> Electron bu bayrağı renderer’a güvenilir biçimde aktarmadığından kalıcı çözüm değildir.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>9. Tekrar Önleme Standardı</h2>
+        <ul>
+          <li>Arşiv üretiminde tek Markdown dosyasını hedef olarak <strong>384 KB altında</strong> tut.</li>
+          <li>500 KB üzerindeki her dosyayı başlık, satır ve wikilink yoğunluğu açısından otomatik denetle.</li>
+          <li>Tek dosyada binlerce başlık üreten transcript, log, sözlük ve katalogları bölüm bazında parçala.</li>
+          <li>Parçalama öncesi SHA-256 al; sonrasında parça birleştirme ile metin bütünlüğünü doğrula.</li>
+          <li>Asıl içeriği desteklenmeyen bir uzantıyla byte-exact sakla; Obsidian’ın onu yeniden indekslemesini önle.</li>
+          <li>Özgün dosya yolunu indeks sayfası olarak koru; mevcut wikilink ağını kırma.</li>
+          <li>Kabul testinde yalnız pencere durumuna bakma; süreç ağacında renderer’ın en az 90 saniye aynı PID ile yaşadığını ölç.</li>
+        </ul>
+        <div class="callout success"><strong>Operasyonel sonuç:</strong> Arıza veri kaybı olmadan giderildi. Çözüm, içeriği kasanın dışına atmak veya arşivi silmek yerine indeksleme işini güvenli birimlere böldü; böylece Obsidian araması, bağlantı ağı ve kaynak rekonstrüksiyonu birlikte korundu.</div>
+      </section>
+
+      <section>
+        <h2>10. Hızlı Müdahale Kontrol Listesi</h2>
+        <ol>
+          <li>Siyah ekran anında süreç ağacında <code>--type=renderer</code> var mı kontrol et.</li>
+          <li>GPU kapalı testle compositor ihtimalini ele.</li>
+          <li>Kasa JSON’larını doğrula; workspace bozukluğunu ayrı değerlendir.</li>
+          <li>Markdown dosyalarını boyut, satır, başlık ve wikilink sayısına göre sırala.</li>
+          <li>Yoğun dosyaları kasa kapalıyken 384 KB parçalar hâline getir.</li>
+          <li>Byte-exact asılları koru ve rekonstrüksiyon testi yap.</li>
+          <li>Kasayı aç; renderer’ı 15 ve 90 saniyede yeniden ölç.</li>
+        </ol>
+      </section>
+    </main>
+
+    <footer>Bu belge gerçek bir üretim vakasından türetilmiş; kullanıcı adı, bilgisayar adı, kasa adı, özgün dosya adları ve mutlak yollar çıkarılarak anonimleştirilmiştir.</footer>
+  </article>
+  <script src="assets/site.js"></script>
+</body>
+</html>

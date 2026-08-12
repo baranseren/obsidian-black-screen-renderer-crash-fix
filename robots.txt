@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/sitemap.xml

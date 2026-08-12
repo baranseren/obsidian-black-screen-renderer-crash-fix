@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Root-cause analysis, lossless remediation, and acceptance tests for an Obsidian black screen caused by renderer failure while indexing large, structurally dense Markdown files on Windows.">
+  <meta name="keywords" content="Obsidian black screen, Obsidian renderer crash, large Markdown, metadata indexing, Electron V8, Obsidian black screen fix">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="theme-color" content="#172554">
+  <link rel="canonical" href="https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/en/">
+  <link rel="alternate" hreflang="tr" href="https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/">
+  <link rel="alternate" hreflang="en" href="https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/en/">
+  <link rel="alternate" hreflang="x-default" href="https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="tr_TR">
+  <meta property="og:title" content="Obsidian Black Screen — Root Cause and Permanent Fix">
+  <meta property="og:description" content="A lossless remediation for Electron renderer failure triggered by metadata indexing of large, structurally dense Markdown archives.">
+  <meta property="og:url" content="https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/en/">
+  <meta name="twitter:card" content="summary">
+  <title>Obsidian Black Screen — Root Cause and Permanent Fix</title>
+  <link rel="stylesheet" href="../assets/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Obsidian Black Screen: Root Cause and Permanent Fix",
+    "description": "Root-cause analysis and lossless remediation for an Obsidian renderer process that exits while indexing large and structurally dense Markdown files.",
+    "url": "https://baranseren.github.io/obsidian-black-screen-renderer-crash-fix/en/",
+    "inLanguage": "en-US",
+    "datePublished": "2026-08-12",
+    "dateModified": "2026-08-12",
+    "about": ["Obsidian", "Electron", "V8", "Markdown", "Metadata indexing"]
+  }
+  </script>
+</head>
+<body>
+  <div id="reading-progress" aria-hidden="true"></div>
+  <a class="skip-link" href="#content">Skip to content</a>
+  <nav class="action-bar" aria-label="Page tools">
+    <div class="action-inner">
+      <span class="brand">Obsidian Renderer Incident Review</span>
+      <div class="actions">
+        <a class="button primary" href="../" lang="tr" hreflang="tr">Türkçe</a>
+        <button class="button secondary" type="button" data-copy-link data-done="Copied">Copy link</button>
+        <button class="button secondary" type="button" data-print>Print / PDF</button>
+      </div>
+    </div>
+  </nav>
+
+  <article class="page">
+    <header>
+      <p class="eyebrow">Technical Incident Review and Recovery Report</p>
+      <h1>Black Screen Shortly After Opening an Obsidian Vault</h1>
+      <p class="lead">Root-cause analysis and a lossless, permanent remediation for a renderer process reaching its memory ceiling during metadata indexing.</p>
+      <div class="meta">
+        <span>Date: 12 August 2026</span>
+        <span>Platform: Windows 10</span>
+        <span>Application: Obsidian Desktop 1.13.6</span>
+        <span>Case data has been anonymized</span>
+      </div>
+    </header>
+
+    <main id="content">
+      <section>
+        <h2>1. Executive Summary</h2>
+        <div class="summary">
+          <strong>Problem:</strong> The vault opened normally, but within seconds the window turned completely black and became unusable. Windows continued to report the main Obsidian process as responsive, yet the interface never recovered.
+          <br><br>
+          <strong>Root cause:</strong> During the first metadata indexing pass, the Electron/V8 renderer process reached its memory ceiling while parsing large Markdown archives containing thousands of headings and wikilinks. The main process, GPU process, and network service remained alive, leaving only a black window visible to the user.
+          <br><br>
+          <strong>Permanent fix:</strong> Ten structurally dense Markdown archives were split losslessly into 50 files, each no larger than 384 KB. Byte-exact originals were preserved with a <code>.md.source</code> extension, while the original filenames became lightweight part indexes so existing link targets remained valid.
+        </div>
+      </section>
+
+      <section>
+        <h2>2. Symptoms and Impact</h2>
+        <ul>
+          <li>The vault initially displayed the correct interface.</li>
+          <li>The renderer process disappeared roughly 15 seconds after metadata indexing began.</li>
+          <li>The main application, GPU, and utility processes continued running.</li>
+          <li>The window could still be moved, and Windows could label it responsive, but its content stayed completely black.</li>
+          <li>Other vaults worked on the same machine, isolating the failure to the affected vault’s content shape rather than the application as a whole.</li>
+        </ul>
+        <div class="metric-grid">
+          <div class="metric"><b>21,004</b><span>Markdown files in the vault</span></div>
+          <div class="metric"><b>10</b><span>High-density archive files</span></div>
+          <div class="metric"><b>13,925</b><span>Headings in those files</span></div>
+          <div class="metric"><b>14,285</b><span>Wikilinks in those files</span></div>
+        </div>
+      </section>
+
+      <section>
+        <h2>3. Diagnostic Findings</h2>
+        <table>
+          <thead><tr><th>Check</th><th>Result</th><th>Technical meaning</th></tr></thead>
+          <tbody>
+            <tr><td>Application log</td><td>The application package loaded normally; no direct configuration error was present.</td><td>The main process completed startup.</td></tr>
+            <tr><td>Windows process tree</td><td>After the black screen, <code>--type=renderer</code> was absent while main, GPU, and utility processes remained.</td><td>The UI renderer had exited while the Electron host survived.</td></tr>
+            <tr><td>GPU-disabled launch</td><td>The black screen also occurred with <code>--disable-gpu</code>.</td><td>Hardware acceleration and the GPU cache were not the root cause.</td></tr>
+            <tr><td>Workspace and JSON audit</td><td>All vault JSON files parsed successfully.</td><td>A corrupt <code>workspace.json</code> or JSON syntax failure was eliminated.</td></tr>
+            <tr><td>Community plugins</td><td>The renderer disappeared during the indexing phase.</td><td>Disabling plugins would not remove the underlying indexing load.</td></tr>
+            <tr><td>File inventory</td><td>Ten structurally dense Markdown files ranged from 0.56 to 3.81 MB.</td><td>Heading and link density, not raw size alone, amplified metadata work.</td></tr>
+            <tr><td>Excluded files test</td><td><code>userIgnoreFilters</code> did not prevent renderer termination.</td><td>The filter did not reliably stop the earliest scan and metadata work.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>4. Root-Cause Mechanism</h2>
+        <div class="flow">
+          <div><b>Vault opens</b>Obsidian begins preparing the file tree and metadata cache.</div>
+          <div><b>Dense notes are parsed</b>Thousands of headings, blocks, and wikilinks become individual metadata objects.</div>
+          <div><b>Heap expands</b>V8 renderer memory rises with object count, not merely with file bytes.</div>
+          <div><b>Renderer exits</b>The UI process terminates after reaching its practical memory ceiling.</div>
+          <div><b>Black window remains</b>The Electron host window survives, but no renderer remains to paint its content.</div>
+        </div>
+        <div class="callout warning"><strong>Critical distinction:</strong> A 3–4 MB plain-text file is not inherently fatal. In this incident, the decisive factor was the concentration of thousands of Markdown headings, wikilinks, and other parseable structures in single files. The same total content remained stable after being distributed across smaller files.</div>
+      </section>
+
+      <section>
+        <h2>5. Permanent Remediation Applied</h2>
+        <ol>
+          <li>All Obsidian processes associated with the vault were closed.</li>
+          <li>Markdown files over 500 KB were inventoried by size, line count, heading count, and wikilink density.</li>
+          <li>SHA-256 digests were recorded for the ten densest files.</li>
+          <li>Each file was split on line boundaries into UTF-8 parts capped at 384 KB.</li>
+          <li>Every original was retained byte-for-byte as <code>original-name.md.source</code>.</li>
+          <li>The original <code>.md</code> path became a small index linking to every part.</li>
+          <li>Fifty parts were created in total, leaving no active Markdown file above 500 KB.</li>
+          <li>The concatenated part text was compared character-for-character with the original source text.</li>
+          <li>The vault was reopened, and the renderer remained alive at both the 15-second and 90-second acceptance gates.</li>
+        </ol>
+
+        <h3>Generalized file layout</h3>
+        <pre><code>KnowledgeVault/
+├── Large_Archive.md                  # Part index preserving existing links
+├── Large_Archive.md.source           # Byte-exact original, not indexed by Obsidian
+├── Large_Archive__Part_001.md        # No larger than 384 KB
+├── Large_Archive__Part_002.md
+└── Large_Archive__Part_NNN.md</code></pre>
+
+        <h3>Index page example</h3>
+        <pre><code># Large Archive
+
+&gt; Split without content loss to keep Obsidian metadata indexing stable.
+&gt; Byte-exact original: `Large_Archive.md.source`
+
+## Parts
+
+- [[Large_Archive__Part_001|Part 001]]
+- [[Large_Archive__Part_002|Part 002]]
+- [[Large_Archive__Part_NNN|Part NNN]]</code></pre>
+      </section>
+
+      <section>
+        <h2>6. Data-Integrity Guarantees</h2>
+        <table>
+          <thead><tr><th>Guarantee</th><th>Implementation</th><th>Acceptance criterion</th></tr></thead>
+          <tbody>
+            <tr><td>Original-byte preservation</td><td>The source file was moved to <code>.md.source</code> without re-encoding.</td><td class="status-ok">SHA-256 unchanged</td></tr>
+            <tr><td>Text reconstruction</td><td>All parts were concatenated in order and compared with the source text.</td><td class="status-ok">10/10 exact matches</td></tr>
+            <tr><td>Link continuity</td><td>The original <code>.md</code> filename was retained as an index page.</td><td class="status-ok">Existing wikilink target preserved</td></tr>
+            <tr><td>Encoding</td><td>Parts were written as UTF-8 with BOM.</td><td class="status-ok">No mojibake</td></tr>
+            <tr><td>Rollback</td><td>The byte-exact source remains beside the split files.</td><td class="status-ok">Full reconstruction available</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>7. Acceptance Test</h2>
+        <table>
+          <thead><tr><th>Measurement</th><th>Before remediation</th><th>After remediation</th></tr></thead>
+          <tbody>
+            <tr><td>Renderer process at 15 seconds</td><td class="status-no">Absent</td><td class="status-ok">Alive</td></tr>
+            <tr><td>Renderer process at 90 seconds</td><td class="status-no">Black screen</td><td class="status-ok">Alive, same PID</td></tr>
+            <tr><td>Windows response status</td><td>Misleadingly “responsive”</td><td class="status-ok">Responsive with renderer present</td></tr>
+            <tr><td>Markdown files above 500 KB</td><td>10</td><td class="status-ok">0</td></tr>
+            <tr><td>Largest active Markdown file</td><td>3.81 MB</td><td class="status-ok">384 KB</td></tr>
+            <tr><td>Source-text verification</td><td>Not applicable</td><td class="status-ok">10/10 exact matches</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>8. Approaches That Did Not Work</h2>
+        <ul>
+          <li><strong>Disabling the GPU:</strong> Ineffective because the failure involved renderer metadata heap pressure, not the compositor.</li>
+          <li><strong>Clearing GPU or application caches:</strong> Rebuilding the cache simply causes the same dense content to be parsed again.</li>
+          <li><strong>Resetting the workspace:</strong> The workspace was valid, and the renderer died during indexing before an active document mattered.</li>
+          <li><strong>Disabling community plugins:</strong> The crash occurred in the core metadata-indexing path.</li>
+          <li><strong>Using Excluded files:</strong> This changes visibility and search behavior but did not reliably suppress the earliest parsing work in this case.</li>
+          <li><strong>Increasing memory through command-line flags:</strong> Electron does not reliably propagate such flags to the renderer, so this is not a durable fix.</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>9. Prevention Standard</h2>
+        <ul>
+          <li>Keep each generated Markdown archive below a target of <strong>384 KB</strong>.</li>
+          <li>Automatically audit every file above 500 KB for line, heading, and wikilink density.</li>
+          <li>Split transcripts, logs, dictionaries, and catalogs that produce thousands of headings in one file.</li>
+          <li>Record SHA-256 before splitting and verify textual reconstruction after splitting.</li>
+          <li>Preserve the original content byte-for-byte under an unsupported extension so Obsidian does not index it.</li>
+          <li>Keep the original Markdown path as an index page to avoid breaking the wikilink graph.</li>
+          <li>Do not rely on window responsiveness alone; verify that the same renderer PID remains alive for at least 90 seconds.</li>
+        </ul>
+        <div class="callout success"><strong>Operational result:</strong> The incident was resolved without data loss. Instead of deleting the archive or moving it outside the vault, the solution distributed indexing work into safe units while preserving searchability, link continuity, and full source reconstruction.</div>
+      </section>
+
+      <section>
+        <h2>10. Rapid-Response Checklist</h2>
+        <ol>
+          <li>When the screen turns black, check whether <code>--type=renderer</code> still exists in the process tree.</li>
+          <li>Run a GPU-disabled test to eliminate compositor failure.</li>
+          <li>Validate vault JSON files and evaluate workspace corruption separately.</li>
+          <li>Rank Markdown files by size, line count, heading count, and wikilink count.</li>
+          <li>With the vault closed, split dense files into parts capped at 384 KB.</li>
+          <li>Retain byte-exact originals and run a reconstruction test.</li>
+          <li>Reopen the vault and verify the renderer at both 15 and 90 seconds.</li>
+        </ol>
+      </section>
+    </main>
+
+    <footer>This document was derived from a real production incident. Usernames, computer names, vault names, original filenames, and absolute paths have been removed or generalized.</footer>
+  </article>
+  <script src="../assets/site.js"></script>
+</body>
+</html>
